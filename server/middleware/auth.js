@@ -1,5 +1,6 @@
-import { getAuth } from "@clerk/express"
+import { clerkClient, getAuth } from "@clerk/express"
 import {sql} from "../config/db.js"
+import { upsertUser } from "../services/userSync.js"
 
 export const protect = async (req, res, next)=>{
     const auth = getAuth(req);
@@ -13,7 +14,21 @@ export const protect = async (req, res, next)=>{
 
     const userActivePlan = auth.has({plan: "premium"}) ? "premium" : "free";
 
-    const users = await sql`SELECT name, plan FROM users WHERE id = ${userId}`
+    let users = await sql`SELECT name, plan FROM users WHERE id = ${userId}`
+
+    // Clerk user.created webhooks may arrive after the first authenticated API request.
+    // Ensure the local user exists before routes write rows with a users foreign key.
+    if(users.length === 0){
+        const clerkUser = await clerkClient.users.getUser(userId);
+        await upsertUser({
+            id: clerkUser.id,
+            name: [clerkUser.firstName, clerkUser.lastName].filter(Boolean).join(" ") || clerkUser.username || "User",
+            email: clerkUser.primaryEmailAddress?.emailAddress,
+            image: clerkUser.imageUrl,
+        });
+        users = await sql`SELECT name, plan FROM users WHERE id = ${userId}`;
+    }
+
     const userPlan = users[0]?.plan;
 
     if(userActivePlan !== userPlan){

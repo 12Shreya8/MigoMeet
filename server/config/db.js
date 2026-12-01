@@ -57,6 +57,17 @@ export async function initDB(){
             );
         `;
 
+        await sql`
+            CREATE TABLE IF NOT EXISTS meeting_message_reactions (
+                id SERIAL PRIMARY KEY,
+                message_id INT NOT NULL REFERENCES meeting_messages(id) ON DELETE CASCADE,
+                user_id VARCHAR(255) NOT NULL REFERENCES users(id) ON DELETE CASCADE ON UPDATE CASCADE,
+                emoji VARCHAR(16) NOT NULL,
+                created_at TIMESTAMPTZ DEFAULT NOW(),
+                UNIQUE (message_id, user_id, emoji)
+            );
+        `;
+
     } catch (error) {
         console.error("Error initializing database tables:", error);
         throw error;

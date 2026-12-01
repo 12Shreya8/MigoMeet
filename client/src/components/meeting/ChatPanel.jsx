@@ -1,10 +1,43 @@
-import { SendIcon, XIcon } from 'lucide-react';
+import { SendIcon, SmileIcon, XIcon } from 'lucide-react';
 import React, { useEffect, useRef, useState } from 'react'
+import EmojiPicker, { SuggestionMode } from 'emoji-picker-react'
 
-const ChatPanel = ({ isOpen, onClose, messages, onSendMessage, currentUser }) => {
+const messageReactionOptions = [
+    String.fromCodePoint(0x1f44d), String.fromCodePoint(0x2764, 0xfe0f),
+    String.fromCodePoint(0x1f602), String.fromCodePoint(0x1f44f), String.fromCodePoint(0x1f389),
+];
+
+const ChatPanel = ({ isOpen, onClose, messages, onSendMessage, onToggleMessageReaction, currentUser }) => {
 
     const [text, setText] = useState("");
+    const [isEmojiPickerOpen, setIsEmojiPickerOpen] = useState(false)
     const messagesEndRef = useRef(null)
+    const emojiPickerRef = useRef(null)
+    const emojiButtonRef = useRef(null)
+    const messageInputRef = useRef(null)
+
+    useEffect(()=>{
+        if(!isEmojiPickerOpen) return;
+
+        const handlePointerDown = (event)=>{
+            if(!emojiPickerRef.current?.contains(event.target)){
+                setIsEmojiPickerOpen(false)
+            }
+        }
+        const handleKeyDown = (event)=>{
+            if(event.key === 'Escape'){
+                setIsEmojiPickerOpen(false)
+                emojiButtonRef.current?.focus()
+            }
+        }
+
+        document.addEventListener('pointerdown', handlePointerDown)
+        document.addEventListener('keydown', handleKeyDown)
+        return ()=>{
+            document.removeEventListener('pointerdown', handlePointerDown)
+            document.removeEventListener('keydown', handleKeyDown)
+        }
+    }, [isEmojiPickerOpen])
 
     useEffect(()=>{
         if(isOpen){
@@ -61,6 +94,19 @@ const ChatPanel = ({ isOpen, onClose, messages, onSendMessage, currentUser }) =>
                                 "bg-slate-100 text-slate-800 rounded-tl-none border border-slate-200 font-mediu"}`}>
                             {msg.text}
                             </div>
+                            <div className="mt-1 flex flex-wrap gap-1">
+                                {messageReactionOptions.map((emoji) => {
+                                    const reaction = (msg.reactions || []).find((item) => item.emoji === emoji);
+                                    const selected = reaction?.userIds?.includes(currentUser?.id);
+                                    return <button key={emoji} type="button"
+                                        onClick={() => onToggleMessageReaction?.(msg.id, emoji)}
+                                        aria-label={`${emoji} reaction${reaction?.count ? `, ${reaction.count}` : ""}`}
+                                        aria-pressed={Boolean(selected)}
+                                        className={`rounded-full border px-2 py-0.5 text-xs ${selected ? "border-primary bg-primary/10" : "border-slate-200 bg-white hover:bg-slate-100"}`}>
+                                        {emoji}{reaction?.count > 0 && <span className="ml-1">{reaction.count}</span>}
+                                    </button>;
+                                })}
+                            </div>
                         </div>
                     )
                 })
@@ -72,7 +118,37 @@ const ChatPanel = ({ isOpen, onClose, messages, onSendMessage, currentUser }) =>
         {/** Send Form */}
         <form onSubmit={handleSubmit} 
         className='p-3 border-t border-slate-200 bg-slate-50 flex items-center gap-2'>
+            <div ref={emojiPickerRef} className='relative shrink-0'>
+                {isEmojiPickerOpen && (
+                    <div className='absolute bottom-[calc(100%+0.75rem)] right-0 z-50 w-[min(352px,calc(100vw-2rem))] overflow-hidden rounded-2xl shadow-xl'>
+                        <EmojiPicker
+                            onEmojiClick={({emoji})=>{
+                                setText((currentText)=>currentText + emoji)
+                                setIsEmojiPickerOpen(false)
+                                messageInputRef.current?.focus()
+                            }}
+                            suggestedEmojisMode={SuggestionMode.RECENT}
+                            width='100%'
+                            height='min(400px, 55vh)'
+                            previewConfig={{showPreview: false}}
+                            colorScheme='light'
+                        />
+                    </div>
+                )}
+                <button
+                    ref={emojiButtonRef}
+                    type='button'
+                    onClick={()=>setIsEmojiPickerOpen((open)=>!open)}
+                    aria-label={isEmojiPickerOpen ? 'Close emoji picker' : 'Open emoji picker'}
+                    aria-haspopup='dialog'
+                    aria-expanded={isEmojiPickerOpen}
+                    className='p-2.5 rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-100 hover:text-primary transition-colors cursor-pointer'
+                >
+                    <SmileIcon className='w-4 h-4' />
+                </button>
+            </div>
             <input type='text'
+            ref={messageInputRef}
             placeholder='Type a message...'
             value={text}
             onChange={(e) => setText(e.target.value)}
