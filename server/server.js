@@ -31,7 +31,7 @@ const io = new Server(server, {
     cors: {origin: allowedOrigins, credentials: true}
 })
 
-setupSocketIO(io)
+setupSocketIO(io, { allowedOrigins })
 
 //centralized error handler
 app.use((err, _req, res, _next)=>{

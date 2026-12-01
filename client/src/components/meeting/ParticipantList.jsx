@@ -2,7 +2,7 @@ import React from 'react'
 import {CrownIcon, MicIcon, MicOffIcon, VideoIcon, VideoOffIcon, XIcon} from 'lucide-react'
 
 const ParticipantList = ({ isOpen, onClose, localUser, localAudio, localVideo, 
-remoteUsers, meetingHostId }) => {
+remoteUsers, meetingHostId, raisedHands = [], isHost = false, onModerate }) => {
 
     if(!isOpen) return null;
 
@@ -35,7 +35,8 @@ remoteUsers, meetingHostId }) => {
         {/** List */}
         <div className='flex-1 p-4 overflow-y-auto space-y-3'>
             {allParticipants.map((p)=>{
-                const isHost = meetingHostId && p.userId === meetingHostId;
+                const isMeetingHost = meetingHostId && p.userId === meetingHostId;
+                const handRaised = raisedHands.some((hand) => hand.userId === p.userId);
 
                 return (
                     <div key={p.socketId}
@@ -50,8 +51,21 @@ remoteUsers, meetingHostId }) => {
                             <div className='flex flex-col'>
                                 <span className='text-sm font-medium text-slate-800 flex items-center gap-1.5'>
                                     {p.userName}
-                                    {isHost && <CrownIcon className='w-3.5 h-3.5 text-amber-50' title="Host"/>}
+                                    {isMeetingHost && <CrownIcon className='w-3.5 h-3.5 text-amber-50' title="Host"/>}
+                                    {handRaised && <span className="text-amber-600" title="Hand raised" aria-label="Hand raised">{String.fromCodePoint(0x1f44b)}</span>}
                                 </span>
+                                {isHost && !p.isLocal && <div className="mt-1 flex gap-1">
+                                    <button onClick={() => onModerate(p.socketId, "mute-audio")}
+                                        className="rounded-md bg-white px-1.5 py-0.5 text-[10px] text-slate-600 border border-slate-200 hover:bg-slate-100">{p.audioLocked ? "Mic locked" : "Mute"}</button>
+                                    {p.audioLocked && <button onClick={() => onModerate(p.socketId, "allow-audio")}
+                                        className="rounded-md bg-white px-1.5 py-0.5 text-[10px] text-slate-600 border border-slate-200 hover:bg-slate-100">Allow mic</button>}
+                                    <button onClick={() => onModerate(p.socketId, "disable-video")}
+                                        className="rounded-md bg-white px-1.5 py-0.5 text-[10px] text-slate-600 border border-slate-200 hover:bg-slate-100">{p.videoLocked ? "Camera locked" : "Turn off video"}</button>
+                                    {p.videoLocked && <button onClick={() => onModerate(p.socketId, "allow-video")}
+                                        className="rounded-md bg-white px-1.5 py-0.5 text-[10px] text-slate-600 border border-slate-200 hover:bg-slate-100">Allow camera</button>}
+                                    <button onClick={() => onModerate(p.socketId, "remove-participant")}
+                                        className="rounded-md bg-rose-50 px-1.5 py-0.5 text-[10px] text-rose-700 border border-rose-200 hover:bg-rose-100">Remove</button>
+                                </div>}
                             </div>
                         </div>
                     

@@ -1,17 +1,19 @@
-import { CheckIcon, CopyIcon, MessageSquareIcon, MicIcon, MicOffIcon, PhoneOffIcon, UsersIcon, VideoIcon, VideoOffIcon } from 'lucide-react'
+import { CheckIcon, CopyIcon, HandIcon, MessageSquareIcon, MicIcon, MicOffIcon, PhoneOffIcon, SmileIcon, UsersIcon, VideoIcon, VideoOffIcon } from 'lucide-react'
 import React, { useState } from 'react'
 import toast from 'react-hot-toast'
 
-const ControlBar = ({roomId, audioEnabled, videoEnabled, onToggleAudio, onToggleVideo,
+const ControlBar = ({roomId, audioEnabled, videoEnabled, audioLocked = false, videoLocked = false, onToggleAudio, onToggleVideo,
 onToggleChat, onToggleParticipants, isChatOpen, isParticipantsOpen, unreadCount,
+onToggleRaisedHand, isHandRaised, onSendReaction,
 participantCount, isHost, onLeave, onEndMeeting}) => {
 
     const [copied, setCopied] = useState(false)
+    const [isReactionMenuOpen, setIsReactionMenuOpen] = useState(false)
 
     const copyMeetingId = async ()=>{
     try {
         await navigator.clipboard.writeText(window.location.href)
-    } catch (error) {
+    } catch {
         toast.error("Could not copy meeting link.")
         return
     }
@@ -40,21 +42,39 @@ participantCount, isHost, onLeave, onEndMeeting}) => {
         {/**Center Controls */}
         <div className='flex items-center gap-3 mx-auto sm:mx-0'>
             {/**Audio Toggle */}
-            <button onClick={onToggleAudio}
+            <button onClick={onToggleAudio} disabled={audioLocked}
             className={`p-3.5 rounded-2xl transition-all cursor-pointer border 
             ${audioEnabled ? "bg-slate-100 hover:bg-slate-200 text-slate-800 border-slate-300 shadow-xs" 
                 : "bg-rose-50 hover:bg-rose-100 text-rose-600 border-rose-200 shadow-xs" }`}
-                title={audioEnabled ? "Mute Microphone" : "Unmute Microphone"}>
+                title={audioLocked ? "Microphone disabled by host" : audioEnabled ? "Mute Microphone" : "Unmute Microphone"}>
                 {audioEnabled ? <MicIcon className='w-5 h-5' /> : <MicOffIcon className='w-5 h-5' />}
             </button>
 
             {/**Video Toggle */}
-            <button onClick={onToggleVideo}
+            <button onClick={onToggleVideo} disabled={videoLocked}
             className={`p-3.5 rounded-2xl transition-all cursor-pointer border 
             ${videoEnabled ? "bg-slate-100 hover:bg-slate-200 text-slate-800 border-slate-300 shadow-xs" 
                 : "bg-rose-50 hover:bg-rose-100 text-rose-600 border-rose-200 shadow-xs" }`}
-                title={videoEnabled ? "Turn Off Camera" : "Turn On Camera"}>
+                title={videoLocked ? "Camera disabled by host" : videoEnabled ? "Turn Off Camera" : "Turn On Camera"}>
                 {videoEnabled ? <VideoIcon className='w-5 h-5' /> : <VideoOffIcon className='w-5 h-5' />}
+            </button>
+
+            <div className="relative">
+                <button onClick={() => setIsReactionMenuOpen((open) => !open)}
+                className="p-3.5 rounded-2xl transition-all cursor-pointer border bg-slate-100 hover:bg-slate-200 text-slate-800 border-slate-300 shadow-xs"
+                title="Send a reaction" aria-label="Send a reaction" aria-expanded={isReactionMenuOpen}>
+                    <SmileIcon className="w-5 h-5" />
+                </button>
+                {isReactionMenuOpen && <div className="absolute bottom-full mb-2 left-1/2 -translate-x-1/2 flex gap-1 rounded-xl bg-white p-2 shadow-xl border border-slate-200 z-50">
+                    {[String.fromCodePoint(0x1f44d), String.fromCodePoint(0x2764, 0xfe0f), String.fromCodePoint(0x1f602), String.fromCodePoint(0x1f44f), String.fromCodePoint(0x1f389)].map((emoji) => <button key={emoji} type="button"
+                        onClick={() => { onSendReaction(emoji); setIsReactionMenuOpen(false) }}
+                        className="rounded-lg p-2 text-xl hover:bg-slate-100" aria-label={`Send ${emoji} reaction`}>{emoji}</button>)}
+                </div>}
+            </div>
+            <button onClick={onToggleRaisedHand}
+            className={`p-3.5 rounded-2xl transition-all cursor-pointer border ${isHandRaised ? "bg-amber-100 text-amber-800 border-amber-300" : "bg-slate-100 hover:bg-slate-200 text-slate-800 border-slate-300"}`}
+            title={isHandRaised ? "Lower hand" : "Raise hand"} aria-label={isHandRaised ? "Lower hand" : "Raise hand"}>
+                <HandIcon className="w-5 h-5" />
             </button>
 
             {/**Chat Toggle */}

@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import toast from 'react-hot-toast'
-import { dummyMeetingDetails, dummyUser } from '../assets/asset'
+import { dummyMeetingDetails } from '../assets/asset'
 import VideoGrid from '../components/meeting/VideoGrid'
 import {useWebRTC} from '../hooks/useWebRTC'
 import { useChat } from '../hooks/useChat'
@@ -12,6 +12,7 @@ import { useAuth, useUser } from '@clerk/react'
 import { useMemo } from 'react'
 import { useEffect } from 'react'
 import Loader from '../components/Loader'
+import api from '../config/api.js'
 
 const MeetingRoom = () => {
   const { meetingId } = useParams()
@@ -27,7 +28,7 @@ const MeetingRoom = () => {
       email: user.primaryEmailAddress?.emailAddress || "",
       image: user.imageUrl || "",
     }
-  },[user?.id, user?.fullName, user?.firstName, user?.primaryEmailAddress?.emailAddress, user?.imageUrl])
+  },[user])
 
   const [meeting, setMeeting] = useState(null)
   const [loadingMeeting, setLoadingMeeting] = useState(true);
@@ -58,7 +59,7 @@ const MeetingRoom = () => {
 
     fetchMeeting();
 
-  }, [meetingId, navigate])
+  }, [meetingId, navigate, getToken])
 
   const handleMeetingEnded = useCallback(()=>{
     navigate('/dashboard')
@@ -66,10 +67,11 @@ const MeetingRoom = () => {
 
 
   // Initialise WebRTC
-  const { localStream, remoteUsers, audioEnabled, videoEnabled, toggleAudio, toggleVideo, endMeeting } = useWebRTC(meetingId, userdata, handleMeetingEnded)
+  const { localStream, remoteUsers, audioEnabled, videoEnabled, audioLocked, videoLocked, raisedHands, reactions,
+    toggleAudio, toggleVideo, toggleRaisedHand, sendReaction, moderateParticipant, endMeeting } = useWebRTC(meetingId, userdata, handleMeetingEnded, Boolean(meeting), getToken)
 
   // Initialise Chat
-  const { messages, sendMessage, unreadCount, isChatOpen, toggleChat} = useChat(meetingId, userdata)
+  const { messages, sendMessage, toggleMessageReaction, unreadCount, isChatOpen, toggleChat} = useChat(meetingId, userdata)
 
   const hostId = meeting?.host?.id || meeting?.host;
   const isHost = Boolean(userdata?.id && hostId && hostId.toString() === userdata.id.toString())
@@ -104,6 +106,11 @@ const MeetingRoom = () => {
 
       {/** Main Content Area (Video Grid + Slide Panels) */}
       <div className='flex-1 flex overflow-hidden relative'>
+        <div className="absolute top-4 left-1/2 -translate-x-1/2 z-20 flex flex-col items-center gap-2 pointer-events-none">
+          {reactions.map((reaction) => <div key={reaction.id} className="rounded-full bg-white/95 px-4 py-2 shadow-lg border border-slate-200 animate-in fade-in slide-in-from-top-2">
+            <span className="mr-2 text-2xl">{reaction.emoji}</span><span className="text-sm text-slate-700">{reaction.userName}</span>
+          </div>)}
+        </div>
         {/** Video Grid Center */}
         <VideoGrid
         localStream={localStream}
@@ -118,6 +125,7 @@ const MeetingRoom = () => {
         onClose={toggleChat}
         messages={messages}
         onSendMessage={sendMessage}
+        onToggleMessageReaction={toggleMessageReaction}
         currentUser={userdata}
         />
 
@@ -129,7 +137,10 @@ const MeetingRoom = () => {
         localAudio={audioEnabled}
         localVideo={videoEnabled}
         remoteUsers={remoteUsers}
-        meetingHostId={dummyUser.id}
+        meetingHostId={meeting?.host?.id || meeting?.host}
+        raisedHands={raisedHands}
+        isHost={isHost}
+        onModerate={moderateParticipant}
         />
 
       </div>
@@ -139,12 +150,17 @@ const MeetingRoom = () => {
          roomId={meetingId || dummyMeetingDetails.meetingId}
          audioEnabled={audioEnabled}
          videoEnabled={videoEnabled}
+         audioLocked={audioLocked}
+         videoLocked={videoLocked}
          onToggleAudio={toggleAudio}
          onToggleVideo={toggleVideo}
          onToggleChat={toggleChat}
          onToggleParticipants={()=> setIsParticipantsOpen((prev)=> !prev)}
          isChatOpen={isChatOpen}
          isParticipantsOpen={isParticipantsOpen}
+         onToggleRaisedHand={toggleRaisedHand}
+         isHandRaised={raisedHands.some((hand) => hand.userId === userdata?.id)}
+         onSendReaction={sendReaction}
          unreadCount={unreadCount}
          participantCount={1 + remoteUsers.length}
          isHost={isHost}

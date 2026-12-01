@@ -15,8 +15,9 @@ const App = () => {
       <Toaster />
       <Routes>
         {/**Public Routes */}
-        <Route path='/login' element={ <Login mode="login" /> } />
-        <Route path='/register' element={ <Login mode="register" /> } />
+        {/** Clerk uses nested paths for sign-in and sign-up steps (for example, /login/factor-one). */}
+        <Route path='/login/*' element={ <Login mode="login" /> } />
+        <Route path='/register/*' element={ <Login mode="register" /> } />
 
 
         {/**Private Routes */}
