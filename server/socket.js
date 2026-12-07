@@ -1,6 +1,7 @@
 import { clerkClient, verifyToken } from "@clerk/express";
 import { sql } from "./config/db.js";
 import { upsertUser } from "./services/userSync.js";
+import { AccessToken } from "livekit-server-sdk";
 
 // Socket.IO room state: room ID -> Map<socket ID, participant>.
 const rooms = new Map();
@@ -120,6 +121,12 @@ export function setupSocketIO(io, { allowedOrigins = [] } = {}) {
                     });
                     return;
                 }
+                if (!process.env.LIVEKIT_URL || !process.env.LIVEKIT_API_KEY || !process.env.LIVEKIT_API_SECRET) {
+                    socket.emit("meeting-action-error", {
+                        message: "Add LIVEKIT_URL, LIVEKIT_API_KEY, and LIVEKIT_API_SECRET to server/.env, then restart the server.",
+                    });
+                    return;
+                }
 
                 const existingUsers = Array.from(roomParticipants.values());
                 const participantRows = await sql`
@@ -167,35 +174,25 @@ export function setupSocketIO(io, { allowedOrigins = [] } = {}) {
                     reactions: reactionsByMessage[String(message.id)] || [],
                 })));
                 socket.to(roomId).emit("user-joined", currentUser);
+
+                const liveKitToken = new AccessToken(process.env.LIVEKIT_API_KEY, process.env.LIVEKIT_API_SECRET, {
+                    identity: `${socket.data.userId}:${socket.id}`,
+                    name: currentUser.userName,
+                    metadata: JSON.stringify({ userId: currentUser.userId, socketId: socket.id }),
+                    ttl: "10m",
+                });
+                liveKitToken.addGrant({
+                    roomJoin: true,
+                    room: roomId,
+                    canPublish: true,
+                    canSubscribe: true,
+                    canPublishData: false,
+                });
+                socket.emit("livekit-token", { url: process.env.LIVEKIT_URL, token: await liveKitToken.toJwt() });
             } catch (error) {
                 console.error("Error joining room in socket:", error);
                 socket.emit("meeting-ended", { message: "Failed to join room." });
             }
-        });
-
-        socket.on("offer", ({ targetSocketId, sdp } = {}) => {
-            if (!isRoomPeer(targetSocketId) || !sdp || typeof sdp !== "object") return;
-            io.to(targetSocketId).emit("offer", {
-                callerSocketId: socket.id,
-                sdp,
-                callerUser: currentUser,
-            });
-        });
-
-        socket.on("answer", ({ targetSocketId, sdp } = {}) => {
-            if (!isRoomPeer(targetSocketId) || !sdp || typeof sdp !== "object") return;
-            io.to(targetSocketId).emit("answer", {
-                responderSocketId: socket.id,
-                sdp,
-            });
-        });
-
-        socket.on("ice-candidate", ({ targetSocketId, candidate } = {}) => {
-            if (!isRoomPeer(targetSocketId) || !candidate || typeof candidate !== "object") return;
-            io.to(targetSocketId).emit("ice-candidate", {
-                senderSocketId: socket.id,
-                candidate,
-            });
         });
 
         socket.on("toggle-audio", ({ roomId, audioEnabled } = {}) => {
