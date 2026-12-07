@@ -67,8 +67,9 @@ const MeetingRoom = () => {
 
 
   // Initialise WebRTC
-  const { localStream, remoteUsers, audioEnabled, videoEnabled, audioLocked, videoLocked, raisedHands, reactions,
-    toggleAudio, toggleVideo, toggleRaisedHand, sendReaction, moderateParticipant, endMeeting } = useWebRTC(meetingId, userdata, handleMeetingEnded, Boolean(meeting), getToken)
+  const { localStream, localVideoTrack, localScreenShareTrack, remoteUsers, audioEnabled, videoEnabled, screenShareEnabled,
+    audioLocked, videoLocked, raisedHands, reactions,
+    toggleAudio, toggleVideo, toggleScreenShare, toggleRaisedHand, sendReaction, moderateParticipant, endMeeting } = useWebRTC(meetingId, userdata, handleMeetingEnded, Boolean(meeting), getToken)
 
   // Initialise Chat
   const { messages, sendMessage, toggleMessageReaction, unreadCount, isChatOpen, toggleChat} = useChat(meetingId, userdata)
@@ -114,10 +115,13 @@ const MeetingRoom = () => {
         {/** Video Grid Center */}
         <VideoGrid
         localStream={localStream}
+        localVideoTrack={localVideoTrack}
+        localScreenShareTrack={localScreenShareTrack}
         localUser={userdata}
         remoteUsers={remoteUsers}
         audioEnabled={audioEnabled}
-        videoEnabled={videoEnabled} />
+        videoEnabled={videoEnabled}
+        screenShareEnabled={screenShareEnabled} />
 
         {/** In-Meeting Chat Drawer */}
         <ChatPanel 
@@ -154,6 +158,8 @@ const MeetingRoom = () => {
          videoLocked={videoLocked}
          onToggleAudio={toggleAudio}
          onToggleVideo={toggleVideo}
+         screenShareEnabled={screenShareEnabled}
+         onToggleScreenShare={toggleScreenShare}
          onToggleChat={toggleChat}
          onToggleParticipants={()=> setIsParticipantsOpen((prev)=> !prev)}
          isChatOpen={isChatOpen}

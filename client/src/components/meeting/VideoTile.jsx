@@ -1,24 +1,44 @@
 import React, { useEffect, useRef } from 'react'
 import { MicOffIcon, UserIcon, VideoOffIcon } from 'lucide-react'
 
-const VideoTile = ({stream, name, isLocal = false, audioEnabled = true, videoEnabled = true}) => {
+const VideoTile = ({stream, track, audioTrack, name, isLocal = false, isScreenShare = false, audioEnabled = true, videoEnabled = true}) => {
   
   const videoRef = useRef(null)
+  const audioRef = useRef(null)
 
   useEffect(()=>{
-    if(videoRef.current && stream){
-      videoRef.current.srcObject = stream;
+    const videoElement = videoRef.current
+    if(!videoElement) return
+    if(track?.attach){
+      track.attach(videoElement)
+      return () => track.detach(videoElement)
     }
-  }, [stream])
+    if(stream){
+      videoElement.srcObject = stream;
+      return () => {
+        videoElement.srcObject = null
+      }
+    }
+  }, [stream, track])
+
+  useEffect(()=>{
+    const audioElement = audioRef.current
+    if(!audioElement) return
+    if(audioTrack?.attach){
+      audioTrack.attach(audioElement)
+      return () => audioTrack.detach(audioElement)
+    }
+  }, [audioTrack])
 
   return (
     <div className="relative w-full h-full min-h-50 bg-slate-900 rounded-2xl 
     overflow-hidden border border-slate-800 shadow-md flex items-center justify-center group" >
       {/** Video Element */}
 
-      <video ref={videoRef} autoPlay playsInline muted={isLocal}
+      <video ref={videoRef} autoPlay playsInline muted={isLocal || isScreenShare}
       className={`w-full h-full object-cover transition-opacity duration-300 
-      ${videoEnabled ? "opacity-100" : "opacity-0 pointer-events-none absolute"} ${isLocal ? "-scale-x-100" : ""}`} />
+      ${videoEnabled ? "opacity-100" : "opacity-0 pointer-events-none absolute"} ${isLocal && !isScreenShare ? "-scale-x-100" : ""} ${isScreenShare ? "object-contain bg-slate-950" : ""}`} />
+      {audioTrack && <audio ref={audioRef} autoPlay />}
 
         {/**Camera off Placeholder */}
         {(!videoEnabled || !stream) && (
